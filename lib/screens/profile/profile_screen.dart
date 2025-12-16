@@ -67,7 +67,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final took = locCtrl.fetchDurationSeconds.value;
     final prov = locCtrl.provider.value;
     _addressCtrl.text =
-        'Lat: ${lat.toStringAsFixed(6)}, Lng: ${lng.toStringAsFixed(6)} (±${accMeters} m, $label, ${took}s, $prov)';
+        'Lat: ${lat.toStringAsFixed(6)}, Lng: ${lng.toStringAsFixed(6)} (±$accMeters m, $label, ${took}s, $prov)';
     // Open the map so the user can see the location on the map immediately
     // and the MapScreen will automatically center on the updated coordinates.
     Get.to(() => const MapScreen());
@@ -100,8 +100,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     validator: (v) {
                       final s = (v ?? '').trim();
                       if (s.isEmpty) return 'Email wajib diisi';
-                      if (!GetUtils.isEmail(s))
+                      if (!GetUtils.isEmail(s)) {
                         return 'Format email tidak valid';
+                      }
                       return null;
                     },
                   ),

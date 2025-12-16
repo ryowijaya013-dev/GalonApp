@@ -70,11 +70,11 @@ class LocationController extends GetxController {
       final accuracyStr = position.accuracy.toStringAsFixed(1);
       final latStr = position.latitude.toString();
       final lngStr = position.longitude.toString();
-      final tsStr = timestamp.value + 'Z';
+      final tsStr = '${timestamp.value}Z';
 
       print('✅ [LOCATION SERVICE] Position received!');
       print('📍 [LOCATION SERVICE] Requested Source: $requestedSource');
-      print('📍 [LOCATION SERVICE] Position Accuracy: ${accuracyStr} meters');
+      print('📍 [LOCATION SERVICE] Position Accuracy: $accuracyStr meters');
       print('📍 [LOCATION SERVICE] Position Latitude: $latStr');
       print('📍 [LOCATION SERVICE] Position Longitude: $lngStr');
       print('📍 [LOCATION SERVICE] Position Timestamp: $tsStr');

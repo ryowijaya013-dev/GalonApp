@@ -46,10 +46,10 @@ class LoginScreen extends GetView<DepoController> {
                     : ElevatedButton(
                         onPressed: () =>
                             controller.login(emailC.text, passC.text),
-                        child: const Text("MASUK"),
                         style: ElevatedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 16),
                             backgroundColor: Colors.blue.shade700),
+                        child: const Text("MASUK"),
                       )),
                 const SizedBox(height: 12),
                 TextButton(

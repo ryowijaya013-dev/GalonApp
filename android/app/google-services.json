@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "777030462796",
+    "project_id": "ig-clone-44a54",
+    "storage_bucket": "ig-clone-44a54.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:777030462796:android:bdaa2aac7d6cd9051df3e9",
+        "android_client_info": {
+          "package_name": "com.example.galon"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBlN-k0L1akyUU2_H24EPxxcYW-78udDHs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
