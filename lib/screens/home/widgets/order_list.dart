@@ -11,10 +11,11 @@ class OrderList extends GetView<DepoController> {
     return Obx(() {
       if (controller.isLoading.value) {
         return const SliverToBoxAdapter(
-            child: Padding(
-          padding: EdgeInsets.all(20),
-          child: LinearProgressIndicator(),
-        ));
+          child: Padding(
+            padding: EdgeInsets.all(20),
+            child: LinearProgressIndicator(),
+          ),
+        );
       }
 
       if (controller.cloudOrders.isEmpty) {
@@ -32,14 +33,28 @@ class OrderList extends GetView<DepoController> {
           delegate: SliverChildBuilderDelegate(
             (context, index) {
               final order = controller.cloudOrders[index];
+
               return Card(
                 margin: const EdgeInsets.only(bottom: 10),
                 child: ListTile(
                   leading: const CircleAvatar(child: Icon(Icons.shopping_bag)),
-                  title: Text(order['title']),
-                  subtitle: Text(order['content']),
+
+                  // 🔥 FIX TITLE
+                  title: Text(
+                    order['customer_name'] ?? 'Tanpa Nama',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+
+                  // 🔥 FIX SUBTITLE
+                  subtitle: Text(
+                    'Status: ${order['status']}\nTotal: Rp ${order['total']}',
+                  ),
+
+                  // 🔥 FIX DATE
                   trailing: Text(
-                    order['created_at'].toString().substring(0, 10),
+                    (order['created_at'] ?? '').length >= 10
+                        ? order['created_at']!.substring(0, 10)
+                        : '-',
                     style: const TextStyle(fontSize: 12),
                   ),
                 ),

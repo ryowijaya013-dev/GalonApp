@@ -4,10 +4,15 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:get/get.dart';
 import 'package:flutter/foundation.dart';
+import '../../app/routes/app_pages.dart';
+import 'package:galon/controllers/depo_controller.dart';
 
+// Handler Background (Wajib Top Level)
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   print('🌙 Background Message: ${message.messageId}');
+  // Pastikan Firebase di-init jika perlu akses database di background (opsional)
+  // await Firebase.initializeApp();
 }
 
 class NotificationService {
@@ -22,6 +27,7 @@ class NotificationService {
     description: 'Notifikasi promo dan status pesanan galon',
     importance: Importance.max,
     playSound: true,
+    // Pastikan file glug_glug.mp3 ada di android/app/src/main/res/raw/
     sound: RawResourceAndroidNotificationSound('glug_glug'),
   );
 
@@ -34,77 +40,90 @@ class NotificationService {
     );
     print('Izin Notifikasi: ${settings.authorizationStatus}');
 
-// Ensure auto initialization is enabled which helps token generation
+    // 2. Enable Auto Init
     await _fcm.setAutoInitEnabled(true);
-    print('✅ FCM auto initialization enabled.');
 
-    // Debug Firebase apps and platform to help diagnose token issues
-    try {
-      print(
-          '🔍 Firebase apps: ${Firebase.apps.map((e) => e.options.projectId).toList()}');
-    } catch (e) {
-      print('⚠️ Unable to read Firebase apps: $e');
-    }
+    // 3. Debug Info
     print('🖥️ Platform: ${kIsWeb ? "web" : defaultTargetPlatform}');
 
-    // Try fetching token with retries in case Google Play Services or initialization is delayed
-    Future<String?> _getTokenWithRetries({int attempts = 5}) async {
+    // 4. Robust Token Fetching (with Retries)
+    Future<String?> getTokenWithRetries({int attempts = 5}) async {
       for (int i = 0; i < attempts; i++) {
         try {
           final t = await _fcm.getToken();
-          print('Attempt #${i + 1} getToken: $t');
           if (t != null && t.isNotEmpty) return t;
-        } catch (e, st) {
-          print('Error getting token (attempt ${i + 1}): $e\n$st');
+        } catch (e) {
+          print('⚠️ Error getting token (attempt ${i + 1}): $e');
         }
         await Future.delayed(const Duration(seconds: 2));
       }
       return null;
     }
 
-    String? token = await _getTokenWithRetries();
+    String? token = await getTokenWithRetries();
     if (token == null) {
-      print(
-          '❌ FCM token unavailable after retries. Possible causes: emulator without Google Play services, missing/incorrect google-services.json, network issues, or Firebase project misconfiguration.');
+      print('❌ FCM token unavailable after retries.');
     } else {
       print('🔥 FCM Token: $token');
     }
 
-    // 3. Listener Token Refresh (Opsional)
+    // 5. Listener Token Refresh
     _fcm.onTokenRefresh.listen((newToken) {
       print('🔥 FCM Token Refreshed: $newToken');
     });
 
+    // 6. Setup Background Handler
     FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
 
-    // Setup Init Local
+    // 7. Init Local Notification
     const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
     const iosInit = DarwinInitializationSettings();
 
     await _local.initialize(
       const InitializationSettings(android: androidInit, iOS: iosInit),
       onDidReceiveNotificationResponse: (details) {
-        if (details.payload != null) {
-          _handleNavigation(jsonDecode(details.payload!));
+        final payload = details.payload;
+        if (payload != null) {
+          try {
+            _handleNavigation(jsonDecode(payload));
+          } catch (e) {
+            print('⚠️ Failed to handle payload: $e');
+          }
+        } else {
+          _handleNavigation({});
         }
       },
     );
 
-    // Create Channel (with fallback if custom sound resource missing)
+    // 8. Handle App Launch from Notification (Terminated State for Local Notif)
+    try {
+      final NotificationAppLaunchDetails? launchDetails =
+          await _local.getNotificationAppLaunchDetails();
+      if (launchDetails?.didNotificationLaunchApp ?? false) {
+        final payload = launchDetails?.notificationResponse?.payload;
+        if (payload != null) {
+          _handleNavigation(jsonDecode(payload));
+        }
+      }
+    } catch (e) {
+      print('⚠️ Error checking launch details: $e');
+    }
+
+    // 9. Create Channel (Safe Mode)
+    // Mencoba membuat channel dengan custom sound, jika gagal (file hilang), buat channel default
     try {
       await _local
           .resolvePlatformSpecificImplementation<
               AndroidFlutterLocalNotificationsPlugin>()
           ?.createNotificationChannel(_androidChannel);
     } catch (e) {
-      print('⚠️ Failed to create channel with custom sound: $e');
-      // Create fallback channel without specifying custom sound to avoid crashes
+      print('⚠️ Failed to create custom channel: $e. Using fallback.');
       final fallbackChannel = AndroidNotificationChannel(
         _androidChannel.id,
         _androidChannel.name,
         description: _androidChannel.description,
         importance: _androidChannel.importance,
-        playSound: true,
+        playSound: true, // Default system sound
       );
       await _local
           .resolvePlatformSpecificImplementation<
@@ -112,77 +131,32 @@ class NotificationService {
           ?.createNotificationChannel(fallbackChannel);
     }
 
-    // Foreground Handler
+    // 10. Foreground Handler
     FirebaseMessaging.onMessage.listen((RemoteMessage msg) async {
       print('☀️ Foreground Message: ${msg.notification?.title}');
 
       RemoteNotification? notification = msg.notification;
-      AndroidNotification? android = msg.notification?.android;
-
       String? title = notification?.title ?? msg.data['title'];
       String? body = notification?.body ?? msg.data['body'];
 
       if ((title != null && title.isNotEmpty) ||
           (body != null && body.isNotEmpty)) {
-        print('🔔 Showing local notification (foreground). title=$title');
-        try {
-          await _local.show(
-            msg.hashCode,
-            title,
-            body,
-            NotificationDetails(
-              android: AndroidNotificationDetails(
-                _androidChannel.id,
-                _androidChannel.name,
-                channelDescription: _androidChannel.description,
-                icon: '@mipmap/ic_launcher',
-                importance: Importance.max,
-                priority: Priority.high,
-                playSound: true,
-                sound: const RawResourceAndroidNotificationSound('glug_glug'),
-              ),
-            ),
-            payload: jsonEncode(msg.data),
-          );
-        } catch (e) {
-          print('⚠️ Failed to show with custom sound: $e');
-          print('🔁 Retrying notification without custom sound');
-          try {
-            await _local.show(
-              msg.hashCode,
-              title,
-              body,
-              NotificationDetails(
-                android: AndroidNotificationDetails(
-                  _androidChannel.id,
-                  _androidChannel.name,
-                  channelDescription: _androidChannel.description,
-                  icon: '@mipmap/ic_launcher',
-                  importance: Importance.max,
-                  priority: Priority.high,
-                  playSound: true,
-                ),
-              ),
-              payload: jsonEncode(msg.data),
-            );
-          } catch (e2) {
-            print(
-                '❌ Failed to show notification even without custom sound: $e2');
-          }
-        }
-      } else {
-        print(
-            '⚠️ No title/body found in message; skipping local notification. data=${msg.data}');
+        // Tampilkan notifikasi lokal
+        await showLocalNotification(
+          title ?? 'Notifikasi',
+          body ?? '',
+          payload: jsonEncode(msg.data),
+        );
       }
     });
 
-    // Background Opened Handler
+    // 11. Background Opened Handler (Stream)
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage msg) {
       print('🚀 Background Notification Clicked');
       _handleNavigation(msg.data);
     });
 
-    // Terminated Handler
+    // 12. Terminated Handler (Initial Message)
     final initialMsg = await _fcm.getInitialMessage();
     if (initialMsg != null) {
       print('💀 Terminated Notification Clicked');
@@ -192,17 +166,76 @@ class NotificationService {
     }
   }
 
-  static void _handleNavigation(Map<String, dynamic> data) {
-    String type = data['type'] ?? '';
+  // ===================== HELPER: SHOW LOCAL NOTIFICATION =====================
+  // Method ini dipanggil oleh Foreground Handler DAN DepoController (untuk simulasi)
+  static Future<void> showLocalNotification(String title, String body,
+      {String? payload}) async {
+    try {
+      await _local.show(
+        DateTime.now().millisecond, // ID unik
+        title,
+        body,
+        NotificationDetails(
+          android: AndroidNotificationDetails(
+            _androidChannel.id,
+            _androidChannel.name,
+            channelDescription: _androidChannel.description,
+            icon: '@mipmap/ic_launcher',
+            importance: Importance.max,
+            priority: Priority.high,
+            playSound: true,
+            // Coba panggil sound custom
+            sound: const RawResourceAndroidNotificationSound('glug_glug'),
+          ),
+        ),
+        payload: payload ?? jsonEncode({'type': 'simulation'}),
+      );
+    } catch (e) {
+      print('⚠️ Failed to show with custom sound: $e. Retrying default.');
+      // Fallback: Tampilkan tanpa custom sound jika file tidak ditemukan
+      try {
+        await _local.show(
+          DateTime.now().millisecond,
+          title,
+          body,
+          NotificationDetails(
+            android: AndroidNotificationDetails(
+              _androidChannel.id,
+              _androidChannel.name,
+              channelDescription: _androidChannel.description,
+              icon: '@mipmap/ic_launcher',
+              importance: Importance.max,
+              priority: Priority.high,
+              playSound: true, // Suara default HP
+            ),
+          ),
+          payload: payload,
+        );
+      } catch (e2) {
+        print('❌ Failed to show notification: $e2');
+      }
+    }
+  }
 
-    print("Navigasi ke tipe: $type");
+  // ===================== NAVIGATION LOGIC =====================
+  static Future<void> _handleNavigation(Map<String, dynamic> data) async {
+    final type = data['type'];
+    print("🔔 NOTIF TYPE: $type");
 
-    if (type == 'promo') {
-      Get.toNamed('/katalog', arguments: data['id']);
-    } else if (type == 'tracking') {
-      Get.toNamed('/tracking', arguments: data['id']);
+    // Pastikan Home & Controller hidup
+    if (!Get.isRegistered<DepoController>()) {
+      Get.offAllNamed(Routes.HOME);
+      await Future.delayed(const Duration(milliseconds: 400));
+    }
+
+    final depo = Get.find<DepoController>();
+
+    if (type == 'order') {
+      depo.currentIndex.value = 1; // Orders
+    } else if (type == 'profile') {
+      depo.currentIndex.value = 3; // Profile
     } else {
-      Get.offAllNamed('/home');
+      depo.currentIndex.value = 0; // Home
     }
   }
 }

@@ -16,9 +16,11 @@ dependencies:
   
   # --- Cloud Storage (Supabase) ---
   supabase_flutter: ^2.8.1
+  #Modul 6
   firebase_core: ^2.25.0
   firebase_messaging: ^14.7.10
   flutter_local_notifications: ^17.1.2
+  permission_handler: ^12.0.1
   
   # --- Local Storage (Hive & Prefs) ---
   hive: ^2.2.3
