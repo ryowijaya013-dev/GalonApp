@@ -3,7 +3,8 @@ import 'package:get/get.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../data/data_layer.dart';
-// 👇 IMPORT INI WAJIB ADA (Sesuaikan path jika berbeda)
+// 👇 Pastikan import ini ada untuk akses Routes.HOME
+import '../../app/routes/app_pages.dart';
 import '../data/services/notification_service.dart';
 
 class DepoController extends GetxController {
@@ -25,12 +26,16 @@ class DepoController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+
+    // 1. Load Data Awal
     loadTheme();
     loadStocks();
     fetchCatalog();
 
+    // 2. Cek User saat ini
     currentUser.value = _cloud.client.auth.currentUser;
 
+    // 3. Listener Auth (Auto-logout / Auto-fetch data)
     _cloud.client.auth.onAuthStateChange.listen((data) {
       currentUser.value = data.session?.user;
       if (currentUser.value != null) {
@@ -86,7 +91,7 @@ class DepoController extends GetxController {
 
   void deleteStock(int index) {
     _local.stockBox.deleteAt(index);
-    loadStocks(); // Refresh list agar UI update
+    loadStocks();
 
     Get.snackbar(
       "Dihapus",
@@ -149,9 +154,6 @@ class DepoController extends GetxController {
 
       fetchCloudOrders();
 
-      // 🔥 Opsi: Notifikasi saat order masuk
-      // await NotificationService.showLocalNotification("Order Diterima", "$orderDetail sedang diproses.");
-
       Get.snackbar("Order Sukses", "Total Rp $totalPrice berhasil disimpan",
           backgroundColor: Colors.green, colorText: Colors.white);
     } catch (e) {
@@ -162,10 +164,7 @@ class DepoController extends GetxController {
 
   Future<void> deleteCloudOrder(String id) async {
     try {
-      // 1. Hapus dari Supabase
       await _cloud.client.from('orders').delete().eq('id', id);
-
-      // 2. Hapus dari list lokal (Update UI Instan)
       cloudOrders.removeWhere((order) => order['id'] == id);
 
       Get.snackbar(
@@ -182,8 +181,7 @@ class DepoController extends GetxController {
     }
   }
 
-  // ===================== PROSES SEMUA PESANAN (BARU) =====================
-  // 👇 Fungsi ini dipanggil tombol "Pesanan Diproses" (Floating Action Button)
+  // ===================== PROSES SEMUA PESANAN =====================
   Future<void> processAllOrders() async {
     if (cloudOrders.isEmpty) {
       Get.snackbar("Info", "Tidak ada pesanan untuk diproses",
@@ -193,22 +191,16 @@ class DepoController extends GetxController {
 
     try {
       isLoading.value = true;
-
-      // 1. Simulasi Proses (Loading)
       await Future.delayed(const Duration(seconds: 2));
 
-      // 2. Hapus SEMUA data order user ini di Supabase (Simulasi "Sudah Diambil Kurir")
+      // Hapus data dari Cloud & Lokal
       for (var order in cloudOrders) {
-        // 🔥 FIX: Tambahkan tanda seru (!) untuk memastikan id tidak null
         if (order['id'] != null) {
           await _cloud.client.from('orders').delete().eq('id', order['id']!);
         }
       }
-
-      // 3. Kosongkan List Lokal (Agar UI langsung bersih)
       cloudOrders.clear();
 
-      // 4. Kirim Notifikasi
       await NotificationService.showLocalNotification('Pesanan Diproses 🚚',
           'Semua pesanan cloud telah diserahkan ke kurir.');
 
@@ -226,6 +218,29 @@ class DepoController extends GetxController {
     }
   }
 
+  // ===================== NOTIFIKASI SIMULASI =====================
+  Future<void> addOrderSimulation() async {
+    try {
+      isLoading.value = true;
+      await Future.delayed(const Duration(seconds: 2));
+
+      await NotificationService.showLocalNotification(
+          'Pesanan Berhasil!', 'Galon sedang diproses untuk pengiriman.');
+
+      Get.snackbar(
+        'Sukses',
+        'Pesanan simulasi berhasil dibuat & Notifikasi dikirim',
+        backgroundColor: Colors.green,
+        colorText: Colors.white,
+        snackPosition: SnackPosition.TOP,
+      );
+    } catch (e) {
+      Get.snackbar('Error', 'Gagal membuat pesanan');
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
   // ===================== AUTH =====================
   Future<void> login(String email, String password) async {
     if (email.isEmpty || password.isEmpty) {
@@ -235,12 +250,18 @@ class DepoController extends GetxController {
 
     try {
       isLoading.value = true;
-      await _cloud.client.auth
-          .signInWithPassword(email: email.trim(), password: password);
-      Get.offAllNamed('/home');
 
-      Get.snackbar("Login Berhasil", "Selamat datang kembali",
-          backgroundColor: Colors.green, colorText: Colors.white);
+      final res = await _cloud.client.auth
+          .signInWithPassword(email: email.trim(), password: password);
+
+      // Cek apakah login sukses (user tidak null)
+      if (res.user != null) {
+        // 🔥 FIX NAVIGASI: Gunakan Routes.HOME agar sesuai dengan AppPages
+        Get.offAllNamed(Routes.HOME);
+
+        Get.snackbar("Login Berhasil", "Selamat datang kembali",
+            backgroundColor: Colors.green, colorText: Colors.white);
+      }
     } catch (e) {
       Get.snackbar("Login Gagal", e.toString(),
           backgroundColor: Colors.red, colorText: Colors.white);

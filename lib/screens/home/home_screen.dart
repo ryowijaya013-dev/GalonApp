@@ -8,31 +8,40 @@ import 'widgets/menu_card.dart';
 import 'widgets/promo_banner.dart';
 import 'widgets/section_title.dart';
 
-class HomeScreen extends GetView<DepoController> {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  final DepoController controller = Get.find();
+
+  @override
+  void initState() {
+    super.initState();
+
+    /// 🔔 HANDLE ARGUMENT NOTIF (SEKALI)
+    final args = Get.arguments;
+    if (args is int) {
+      controller.currentIndex.value = args;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final pages = [
-      const HomeContent(), // index 0
-      const OrderScreen(), // index 1
-      const Center(child: Text("Chat belum tersedia")), // index 2
-      ProfileScreen(), // index 3
+      HomeContent(),
+      const OrderScreen(),
+      const Center(child: Text("Chat belum tersedia")),
+      ProfileScreen(),
     ];
-
-    /// ✅ HANDLE ARGUMENT DARI NOTIF (SEKALI SAJA)
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final args = Get.arguments;
-      if (args is int) {
-        controller.currentIndex.value = args;
-      }
-    });
 
     return Scaffold(
       appBar: AppBar(
         title: const Text("Depo Bancar"),
         actions: [
-          /// 🌗 Toggle Theme
           Obx(
             () => IconButton(
               icon: Icon(
@@ -43,30 +52,22 @@ class HomeScreen extends GetView<DepoController> {
               onPressed: controller.toggleTheme,
             ),
           ),
-
-          /// 🔄 Refresh Catalog
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: controller.fetchCatalog,
           ),
-
-          /// 🚪 Logout
           IconButton(
             icon: const Icon(Icons.logout, color: Colors.red),
             onPressed: controller.logout,
           ),
         ],
       ),
-
-      /// ================= BODY =================
       body: Obx(
         () => IndexedStack(
           index: controller.currentIndex.value,
           children: pages,
         ),
       ),
-
-      /// ================= BOTTOM NAV =================
       bottomNavigationBar: Obx(
         () => BottomNavigationBar(
           currentIndex: controller.currentIndex.value,
@@ -75,22 +76,11 @@ class HomeScreen extends GetView<DepoController> {
             controller.currentIndex.value = index;
           },
           items: const [
+            BottomNavigationBarItem(icon: Icon(Icons.home), label: "Home"),
             BottomNavigationBarItem(
-              icon: Icon(Icons.home),
-              label: "Home",
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.shopping_cart),
-              label: "Orders",
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.chat),
-              label: "Chat",
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.person),
-              label: "Profile",
-            ),
+                icon: Icon(Icons.shopping_cart), label: "Orders"),
+            BottomNavigationBarItem(icon: Icon(Icons.chat), label: "Chat"),
+            BottomNavigationBarItem(icon: Icon(Icons.person), label: "Profile"),
           ],
         ),
       ),
@@ -98,12 +88,10 @@ class HomeScreen extends GetView<DepoController> {
   }
 }
 
-/* ===============================
-   HOME CONTENT
-   =============================== */
+class HomeContent extends StatelessWidget {
+  HomeContent({super.key});
 
-class HomeContent extends GetView<DepoController> {
-  const HomeContent({super.key});
+  final DepoController controller = Get.find<DepoController>();
 
   @override
   Widget build(BuildContext context) {
@@ -114,7 +102,9 @@ class HomeContent extends GetView<DepoController> {
       child: CustomScrollView(
         slivers: [
           /// 🎯 Promo
-          const SliverToBoxAdapter(child: PromoBanner()),
+          const SliverToBoxAdapter(
+            child: PromoBanner(),
+          ),
 
           /// 📦 Title
           const SliverToBoxAdapter(
@@ -124,7 +114,7 @@ class HomeContent extends GetView<DepoController> {
             ),
           ),
 
-          /// 🧃 Catalog Grid
+          /// 🧃 Catalog
           Obx(() {
             if (controller.catalog.isEmpty) {
               return const SliverToBoxAdapter(
@@ -156,7 +146,9 @@ class HomeContent extends GetView<DepoController> {
             );
           }),
 
-          const SliverToBoxAdapter(child: SizedBox(height: 80)),
+          const SliverToBoxAdapter(
+            child: SizedBox(height: 80),
+          ),
         ],
       ),
     );

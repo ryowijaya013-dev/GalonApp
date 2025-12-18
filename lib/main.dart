@@ -44,10 +44,14 @@ class DepoBancarApp extends StatelessWidget {
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: ThemeMode.system,
+
+      /// 🔥 CONTROLLER DI-INJECT SEKALI DI SINI
       initialBinding: InitialBinding(),
+
+      /// 🔥 ROUTE AWAL BERDASARKAN LOGIN
       initialRoute: isLoggedIn ? Routes.HOME : Routes.LOGIN,
       getPages: AppPages.pages,
-      // Wrap the app with a lifecycle and exit handler to intercept back presses
+
       builder: (context, child) =>
           LifecycleAndExitHandler(child: child ?? const SizedBox()),
     );
@@ -81,16 +85,12 @@ class _LifecycleAndExitHandlerState extends State<LifecycleAndExitHandler>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
-    // You can handle lifecycle-specific tasks here
-    // e.g., pause background audio, stop location tracking, etc.
-    print('📱 App lifecycle changed: $state');
+    debugPrint('📱 App lifecycle changed: $state');
   }
 
   Future<bool> _onWillPop() async {
-    // If navigator can pop a route, let it
     if (Navigator.of(context).canPop()) return true;
 
-    // Otherwise ask the user before exiting the app
     final shouldExit = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
@@ -98,11 +98,13 @@ class _LifecycleAndExitHandlerState extends State<LifecycleAndExitHandler>
         content: const Text('Apakah Anda yakin ingin keluar dari aplikasi?'),
         actions: [
           TextButton(
-              onPressed: () => Navigator.of(c).pop(false),
-              child: const Text('Tidak')),
+            onPressed: () => Navigator.of(c).pop(false),
+            child: const Text('Tidak'),
+          ),
           TextButton(
-              onPressed: () => Navigator.of(c).pop(true),
-              child: const Text('Ya')),
+            onPressed: () => Navigator.of(c).pop(true),
+            child: const Text('Ya'),
+          ),
         ],
       ),
     );
