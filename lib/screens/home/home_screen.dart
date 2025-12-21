@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:galon/controllers/depo_controller.dart';
 import 'package:galon/screens/profile/profile_screen.dart';
 import 'package:galon/screens/orders/order_screen.dart';
+import 'package:galon/screens/profile/profile_home_screen.dart';
 
 import 'widgets/menu_card.dart';
 import 'widgets/promo_banner.dart';
@@ -35,7 +36,7 @@ class _HomeScreenState extends State<HomeScreen> {
       HomeContent(),
       const OrderScreen(),
       const Center(child: Text("Chat belum tersedia")),
-      ProfileScreen(),
+      const ProfileHomeScreen(),
     ];
 
     return Scaffold(

@@ -5,6 +5,7 @@ import '../../screens/home/home_screen.dart';
 import '../../screens/login/login_screen.dart';
 import '../../screens/profile/profile_screen.dart';
 import '../../screens/orders/order_screen.dart';
+import '../../screens/profile/profile_home_screen.dart';
 
 class Routes {
   static const LOGIN = '/login';
@@ -22,7 +23,7 @@ class AppPages {
     // Route Utama
     GetPage(name: Routes.LOGIN, page: () => const LoginScreen()),
     GetPage(name: Routes.HOME, page: () => const HomeScreen()),
-    GetPage(name: Routes.PROFILE, page: () => const ProfileScreen()),
+    GetPage(name: Routes.PROFILE, page: () => const ProfileHomeScreen()),
     GetPage(name: Routes.ORDER, page: () => const OrderScreen()),
 
     // 👇 MAPPING ROUTE NOTIFIKASI
