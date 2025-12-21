@@ -16,7 +16,7 @@ dependencies:
   
   # --- Cloud Storage (Supabase) ---
   supabase_flutter: ^2.8.1
-  #Modul 6
+  # Modul 6
   firebase_core: ^2.25.0
   firebase_messaging: ^14.7.10
   flutter_local_notifications: ^17.1.2
@@ -40,12 +40,10 @@ dependencies:
   cupertino_icons: ^1.0.8
   flutter_svg: ^2.0.7
   
-# --- Maps & Location ---
+  # --- Maps & Location ---
   flutter_map: ^8.2.2
   latlong2: ^0.9.1
   geolocator: ^14.0.2
-
-
 
 dev_dependencies:
   flutter_test:
@@ -58,9 +56,23 @@ dev_dependencies:
   # --- Linter ---
   flutter_lints: ^5.0.0
 
+  # --- Icon Launcher Generator (NEW) ---
+  flutter_launcher_icons: ^0.13.1
+
 flutter:
   uses-material-design: true
 
   # Daftarkan file .env agar bisa dibaca aplikasi
   assets:
     - .env
+    # Pastikan folder icon juga terdaftar (optional tapi good practice)
+    - assets/icon/
+
+# --- Konfigurasi Icon Launcher (NEW) ---
+flutter_launcher_icons:
+  android: "launcher_icon"
+  ios: true
+  image_path: "assets/icon/app_icon.png" # Pastikan file gambar ada di sini!
+  min_sdk_android: 21 
+  # adaptive_icon_background: "#ffffff" # Uncomment kalau mau background khusus buat Android adaptif
+  # adaptive_icon_foreground: "assets/icon/app_icon.png" # Uncomment kalau pake icon adaptif
