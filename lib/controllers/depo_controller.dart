@@ -5,7 +5,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/data_layer.dart';
 import '../../app/routes/app_pages.dart';
-// 👇 Pastikan import ini ada
 import '../data/services/notification_service.dart';
 
 class DepoController extends GetxController {
@@ -20,6 +19,9 @@ class DepoController extends GetxController {
   var currentUser = Rxn<User>();
   var isDarkMode = false.obs;
   var currentIndex = 0.obs;
+
+  // ===================== ORDER SELECTION =====================
+  var selectedOrders = <Map<String, dynamic>>[].obs;
 
   // ===================== INIT =====================
   @override
@@ -37,6 +39,7 @@ class DepoController extends GetxController {
         fetchCloudOrders();
       } else {
         cloudOrders.clear();
+        selectedOrders.clear();
       }
     });
   }
@@ -69,13 +72,11 @@ class DepoController extends GetxController {
     }
   }
 
-  // ===================== SUPABASE ORDERS =====================
+  // ===================== FETCH ORDERS =====================
   Future<void> fetchCloudOrders() async {
     if (currentUser.value == null) return;
 
     try {
-      // isLoading.value = true; // Opsional: dimatikan agar tidak flicker saat auto-refresh
-
       final response = await _cloud.client
           .from('orders')
           .select()
@@ -84,7 +85,7 @@ class DepoController extends GetxController {
 
       cloudOrders.assignAll(
         (response as List).map<Map<String, dynamic>>((e) => {
-              'id': e['id'], // Biarkan dynamic, nanti di-handle saat delete
+              'id': e['id'],
               'customer_name': e['alamat'] ?? 'Tanpa Nama',
               'status': e['status'] ?? 'Baru',
               'total': e['total'],
@@ -93,19 +94,22 @@ class DepoController extends GetxController {
       );
     } catch (e) {
       debugPrint("Fetch order error: $e");
-    } finally {
-      isLoading.value = false;
     }
   }
 
+  // ===================== ADD ORDER =====================
   Future<void> addCloudOrder(
     String customerName,
     String orderDetail,
     int totalPrice,
   ) async {
     if (currentUser.value == null) {
-      Get.snackbar("Akses Ditolak", "Silakan login terlebih dahulu",
-          backgroundColor: Colors.red, colorText: Colors.white);
+      Get.snackbar(
+        "Akses Ditolak",
+        "Silakan login terlebih dahulu",
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
       return;
     }
 
@@ -117,79 +121,118 @@ class DepoController extends GetxController {
         'status': 'Baru',
       });
 
-      // Refresh list
       await fetchCloudOrders();
 
-      // 🔥 TAMPILKAN NOTIFIKASI
       await NotificationService.showLocalNotification(
         "Order Diterima!",
         "$orderDetail sedang diproses.",
       );
 
-      Get.snackbar("Order Berhasil", "Total Rp $totalPrice",
-          backgroundColor: Colors.green, colorText: Colors.white);
+      Get.snackbar(
+        "Order Berhasil",
+        "Total Rp $totalPrice",
+        backgroundColor: Colors.green,
+        colorText: Colors.white,
+      );
     } catch (e) {
-      Get.snackbar("Order Gagal", e.toString(),
-          backgroundColor: Colors.red, colorText: Colors.white);
+      Get.snackbar(
+        "Order Gagal",
+        e.toString(),
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
     }
   }
 
-  // 👇 PERBAIKAN LOGIKA DELETE SATUAN
+  // ===================== DELETE SINGLE =====================
   Future<void> deleteCloudOrder(dynamic id) async {
     try {
-      // 1. Hapus dari Database Supabase
-      await _cloud.client.from('orders').delete().eq('id', id);
+      await _cloud.client
+          .from('orders')
+          .delete()
+          .eq('user_id', currentUser.value!.id)
+          .eq('id', id);
 
-      // 2. Hapus dari List Lokal (Update UI)
-      // Gunakan toString() agar aman membandingkan int vs string
-      cloudOrders.removeWhere((o) => o['id'].toString() == id.toString());
+      cloudOrders.removeWhere((o) => o['id'] == id);
+      selectedOrders.removeWhere((o) => o['id'] == id);
 
-      Get.snackbar("Dihapus", "Pesanan dihapus",
-          backgroundColor: Colors.red.withOpacity(0.8),
-          colorText: Colors.white,
-          duration: const Duration(seconds: 1));
+      Get.snackbar(
+        "Dihapus",
+        "Pesanan berhasil dihapus",
+        backgroundColor: Colors.red.withOpacity(0.85),
+        colorText: Colors.white,
+      );
     } catch (e) {
-      Get.snackbar("Gagal", e.toString(),
-          backgroundColor: Colors.red, colorText: Colors.white);
+      Get.snackbar(
+        "Gagal",
+        e.toString(),
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
     }
   }
 
-  // ===================== PROSES SEMUA PESANAN =====================
-  // 👇 PERBAIKAN LOGIKA HAPUS SEMUA
-  Future<void> processAllOrders() async {
-    if (cloudOrders.isEmpty) {
-      Get.snackbar("Info", "Tidak ada pesanan",
-          backgroundColor: Colors.grey, colorText: Colors.white);
-      return;
+  // ===================== SELECT ORDER (FIXED) =====================
+  void toggleOrderSelection(Map<String, dynamic> order) {
+    final id = order['id'];
+    final exist = selectedOrders.any((o) => o['id'] == id);
+
+    if (exist) {
+      selectedOrders.removeWhere((o) => o['id'] == id);
+    } else {
+      selectedOrders.add(order);
     }
+  }
+
+  bool isSelected(dynamic id) {
+    return selectedOrders.any((o) => o['id'] == id);
+  }
+
+  int get selectedTotal {
+    return selectedOrders.fold<int>(
+      0,
+      (sum, o) => sum + (o['total'] as int),
+    );
+  }
+
+  // ===================== PROCESS SELECTED (STABLE) =====================
+  Future<void> processSelectedOrders() async {
+    if (selectedOrders.isEmpty) return;
 
     try {
       isLoading.value = true;
 
-      // 1. Simulasi Loading
-      await Future.delayed(const Duration(seconds: 2));
+      await Future.delayed(const Duration(milliseconds: 600));
 
-      // 2. Hapus SEMUA data order milik user ini di Supabase
-      // Lebih efisien hapus by user_id daripada loop id satu-satu
+      final ids = selectedOrders.map((o) => o['id']).toList();
+
       await _cloud.client
           .from('orders')
           .delete()
-          .eq('user_id', currentUser.value!.id);
+          .eq('user_id', currentUser.value!.id)
+          .inFilter('id', ids);
 
-      // 3. Bersihkan List Lokal
-      cloudOrders.clear();
+      cloudOrders.removeWhere((o) => ids.contains(o['id']));
+      selectedOrders.clear();
 
-      // 4. Notifikasi
       await NotificationService.showLocalNotification(
-        'Pesanan Diproses 🚚',
-        'Semua pesanan telah dikirim ke kurir',
+        "Pesanan Diproses 🚚",
+        "Pesanan berhasil dikirim",
       );
 
-      Get.snackbar("Selesai", "Semua pesanan diproses & dihapus",
-          backgroundColor: Colors.green, colorText: Colors.white);
+      Get.snackbar(
+        "Sukses",
+        "Pesanan berhasil diproses",
+        backgroundColor: Colors.green,
+        colorText: Colors.white,
+      );
     } catch (e) {
-      Get.snackbar("Gagal", "Error: $e",
-          backgroundColor: Colors.red, colorText: Colors.white);
+      Get.snackbar(
+        "Gagal",
+        e.toString(),
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
     } finally {
       isLoading.value = false;
     }
@@ -206,22 +249,26 @@ class DepoController extends GetxController {
 
       if (res.user != null) {
         Get.offAllNamed(Routes.HOME);
-        Get.snackbar("Sukses", "Selamat datang kembali",
-            backgroundColor: Colors.green, colorText: Colors.white);
+        Get.snackbar(
+          "Sukses",
+          "Selamat datang kembali",
+          backgroundColor: Colors.green,
+          colorText: Colors.white,
+        );
       }
     } catch (e) {
-      Get.snackbar("Login Gagal", e.toString(),
-          backgroundColor: Colors.red, colorText: Colors.white);
+      Get.snackbar(
+        "Login Gagal",
+        e.toString(),
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
     } finally {
       isLoading.value = false;
     }
   }
 
   Future<void> register(String email, String password) async {
-    if (email.isEmpty || password.isEmpty) {
-      Get.snackbar("Error", "Email dan password wajib diisi");
-      return;
-    }
     try {
       isLoading.value = true;
       final res = await _cloud.client.auth.signUp(
@@ -230,12 +277,20 @@ class DepoController extends GetxController {
       );
 
       if (res.user != null) {
-        Get.snackbar("Registrasi Berhasil", "Silakan login",
-            backgroundColor: Colors.green, colorText: Colors.white);
+        Get.snackbar(
+          "Registrasi Berhasil",
+          "Silakan login",
+          backgroundColor: Colors.green,
+          colorText: Colors.white,
+        );
       }
     } catch (e) {
-      Get.snackbar("Registrasi Gagal", e.toString(),
-          backgroundColor: Colors.red, colorText: Colors.white);
+      Get.snackbar(
+        "Registrasi Gagal",
+        e.toString(),
+        backgroundColor: Colors.red,
+        colorText: Colors.white,
+      );
     } finally {
       isLoading.value = false;
     }
